@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server Proxy</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#121418);--panel:light-dark(#fff,#1c1f26);--ink:light-dark(#15171c,#e8eaee);--muted:light-dark(#5b6170,#9aa1ad);--line:light-dark(#dfe2e8,#2c313b);--accent:#3b5bfd;--ok:#1f9d55;--bad:#d64545}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 16px 60px}
+h1{font-size:30px;margin:0 0 4px}
+p.sub{color:var(--muted);margin:0 0 22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+input,textarea{flex:1 1 220px}
+textarea{width:100%;min-height:80px;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+button{font:inherit;min-height:44px;padding:0 16px;border:0;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+.dot.wait{background:#e0a100;animation:p 1s infinite}@keyframes p{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+label{font-size:14px;color:var(--muted);display:block;margin:12px 0 6px}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;max-height:340px;font-size:13px;margin:12px 0 0;white-space:pre-wrap;word-break:break-word}
+.meta{font-size:14px;color:var(--muted);margin-top:8px}
+ul{list-style:none;padding:0;margin:12px 0 0}li{padding:8px 0;border-top:1px solid var(--line)}li small{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Server Proxy</h1>
+  <p class="sub">Sends requests to your Render server and shows what comes back.</p>
+
+  <section class="card">
+    <label for="base" style="margin-top:0">Server URL</label>
+    <div class="row">
+      <input id="base" value="https://web-server-usj9.onrender.com">
+      <button id="ping">Connect</button>
+    </div>
+    <div class="row" style="margin-top:12px"><span id="dot" class="dot"></span><span id="state">Not connected yet</span></div>
+    <div class="meta">Free Render servers sleep after 15 minutes with no traffic. The first request can take up to a minute while it wakes up.</div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0;font-size:20px">Messages</h2>
+    <div class="row" style="margin-top:12px">
+      <input id="msg" placeholder="Write a message" maxlength="500">
+      <button id="send">Send</button>
+      <button id="load" class="ghost">Refresh</button>
+    </div>
+    <ul id="list"><li><small>No messages loaded.</small></li></ul>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0;font-size:20px">Custom request</h2>
+    <div class="row" style="margin-top:12px">
+      <select id="method"><option>GET</option><option>POST</option></select>
+      <input id="path" value="/api/echo?text=hello">
+      <button id="go">Send request</button>
+    </div>
+    <label for="body">JSON body (for POST)</label>
+    <textarea id="body">{"text":"hello from the proxy"}</textarea>
+    <div class="meta" id="info"></div>
+    <pre id="out">Response will show here.</pre>
+  </section>
+</main>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  if (location.protocol.startsWith("http")) $("base").value = location.origin;
+  else { try { const saved = localStorage.getItem("proxyBase"); if (saved) $("base").value = saved; } catch (e) {} }
+  const base = () => $("base").value.trim().replace(/\/+$/, "");
+
+  async function call(method, path, body) {
+    const t = performance.now();
+    const opts = { method, headers: {} };
+    if (method === "POST") { opts.headers["Content-Type"] = "application/json"; opts.body = body; }
+    const res = await fetch(base() + path, opts);
+    const text = await res.text();
+    let data; try { data = JSON.parse(text); } catch (e) { data = text; }
+    return { status: res.status, ms: Math.round(performance.now() - t), data };
+  }
+
+  function setState(cls, text) { $("dot").className = "dot " + cls; $("state").textContent = text; }
+
+  async function ping() {
+    try { localStorage.setItem("proxyBase", base()); } catch (e) {}
+    setState("wait", "Connecting… (waking the server can take up to a minute)");
+    try {
+      const r = await call("GET", "/api/status");
+      if (r.status === 200 && r.data.ok) setState("ok", "Connected · up " + r.data.uptimeSeconds + "s · " + r.ms + " ms");
+      else setState("bad", "Server answered with status " + r.status);
+    } catch (e) { setState("bad", "Couldn't reach the server. Check the URL, then try again."); }
+  }
+
+  function render(items) {
+    const list = $("list"); list.innerHTML = "";
+    if (!items.length) { list.innerHTML = "<li><small>No messages yet.</small></li>"; return; }
+    for (const m of items.slice().reverse()) {
+      const li = document.createElement("li");
+      const s = document.createElement("small");
+      s.textContent = new Date(m.time).toLocaleString() + " · ";
+      li.append(s, document.createTextNode(m.text));
+      list.append(li);
+    }
+  }
+
+  async function load() {
+    try { const r = await call("GET", "/api/messages"); if (Array.isArray(r.data)) render(r.data); }
+    catch (e) { $("list").innerHTML = "<li><small>Couldn't load messages.</small></li>"; }
+  }
+
+  async function send() {
+    const text = $("msg").value.trim(); if (!text) return;
+    $("send").disabled = true;
+    try { await call("POST", "/api/messages", JSON.stringify({ text })); $("msg").value = ""; await load(); }
+    catch (e) { setState("bad", "Send failed. Is the server awake?"); }
+    $("send").disabled = false;
+  }
+
+  async function custom() {
+    $("out").textContent = "Waiting…"; $("info").textContent = "";
+    let p = $("path").value.trim(); if (!p.startsWith("/")) p = "/" + p;
+    try {
+      const r = await call($("method").value, p, $("body").value);
+      $("info").textContent = "Status " + r.status + " · " + r.ms + " ms";
+      $("out").textContent = typeof r.data === "string" ? r.data : JSON.stringify(r.data, null, 2);
+    } catch (e) { $("out").textContent = "Request failed: " + e.message; }
+  }
+
+  $("ping").addEventListener("click", ping);
+  $("send").addEventListener("click", send);
+  $("msg").addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+  $("load").addEventListener("click", load);
+  $("go").addEventListener("click", custom);
+  ping().then(load);
+}
+</script>
+</body>
+</html>

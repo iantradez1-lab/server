@@ -5,87 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Search</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#161718);--ink:light-dark(#1c1c1c,#ececec);--muted:light-dark(#5f6368,#a0a4a8);--line:light-dark(#dadce0,#3a3c3f);--link:light-dark(#1a0dab,#8ab4f8);--url:light-dark(#18794e,#7fd1a3);--duck:#de5833}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161718);--ink:light-dark(#1c1c1c,#ececec);--line:light-dark(#dadce0,#3a3c3f);--duck:#de5833}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-main{max-width:720px;margin:0 auto;padding:0 16px 60px}
-.home{min-height:70vh;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px}
+main{min-height:80vh;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px;padding:0 16px}
 .logo{font-size:40px;font-weight:700;letter-spacing:-.5px}.logo span{color:var(--duck)}
-.top{position:sticky;top:0;background:var(--bg);padding:14px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}
-.top .logo{font-size:22px;cursor:pointer;flex:none}
-form{display:flex;width:100%;max-width:620px;border:1px solid var(--line);border-radius:28px;overflow:hidden;background:var(--bg)}
+form{display:flex;width:100%;max-width:620px;border:1px solid var(--line);border-radius:28px;overflow:hidden}
 form:focus-within{border-color:var(--duck);box-shadow:0 0 0 3px color-mix(in srgb,var(--duck) 25%,transparent)}
 input{flex:1;font:inherit;font-size:17px;color:var(--ink);background:transparent;border:0;padding:12px 18px;outline:0}
 button{font:inherit;border:0;background:var(--duck);color:#fff;padding:0 20px;min-height:46px;cursor:pointer}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
-.r{padding:14px 0}
-.r .u{font-size:13px;color:var(--url);overflow-wrap:anywhere}
-.r a{font-size:19px;color:var(--link);text-decoration:none;line-height:1.3}
-.r a:hover{text-decoration:underline}
-.r p{margin:4px 0 0;color:var(--muted);font-size:15px}
-.note{color:var(--muted);padding:24px 0}
-.more{display:block;margin:20px auto 0;border-radius:24px;background:transparent;color:var(--ink);border:1px solid var(--line)}
-[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-  <div class="home" id="home">
-    <div class="logo">Duck<span>Search</span></div>
-    <form id="f1"><input id="q1" placeholder="Search DuckDuckGo" autocomplete="off" autofocus aria-label="Search"><button>Search</button></form>
-  </div>
-
-  <div id="page" hidden>
-    <div class="top">
-      <div class="logo" id="back">D<span>S</span></div>
-      <form id="f2"><input id="q2" autocomplete="off" aria-label="Search"><button>Search</button></form>
-    </div>
-    <div id="results"></div>
-    <button class="more" id="more" hidden>More results</button>
-  </div>
+  <div class="logo">Duck<span>Search</span></div>
+  <form action="https://duckduckgo.com/" method="get">
+    <input name="q" placeholder="Search DuckDuckGo" autocomplete="off" autofocus required aria-label="Search">
+    <button>Search</button>
+  </form>
 </main>
-<script>
-{
-  const $ = id => document.getElementById(id);
-  let query = "", offset = 0;
-
-  function item(r) {
-    const d = document.createElement("div"); d.className = "r";
-    const u = document.createElement("div"); u.className = "u";
-    try { const x = new URL(r.url); u.textContent = x.hostname + x.pathname.replace(/\/$/, ""); } catch (e) { u.textContent = r.url; }
-    const a = document.createElement("a"); a.href = r.url; a.textContent = r.title; a.target = "_blank"; a.rel = "noopener noreferrer";
-    const p = document.createElement("p"); p.textContent = r.snippet;
-    d.append(u, a, p); return d;
-  }
-
-  function note(text) { const n = document.createElement("div"); n.className = "note"; n.textContent = text; return n; }
-
-  async function run(q, more) {
-    q = q.trim(); if (!q) return;
-    if (!more) { query = q; offset = 0; $("results").innerHTML = ""; }
-    $("home").hidden = true; $("page").hidden = false; $("q2").value = query;
-    document.title = query + " - Search";
-    $("more").hidden = true;
-    const wait = note(offset ? "Loading more…" : "Searching… (the first search after a while can take up to a minute while the server wakes up)");
-    $("results").append(wait);
-    try {
-      const r = await fetch("/api/search?q=" + encodeURIComponent(query) + "&offset=" + offset);
-      const data = await r.json();
-      wait.remove();
-      if (!r.ok) { $("results").append(note(data.error || "Search failed.")); return; }
-      if (!data.results.length) { $("results").append(note(offset ? "No more results." : "No results found.")); return; }
-      data.results.forEach(x => $("results").append(item(x)));
-      offset += data.results.length;
-      $("more").hidden = false;
-    } catch (e) { wait.remove(); $("results").append(note("Couldn't reach the server. Try again.")); }
-  }
-
-  $("f1").addEventListener("submit", e => { e.preventDefault(); run($("q1").value); });
-  $("f2").addEventListener("submit", e => { e.preventDefault(); run($("q2").value); });
-  $("more").addEventListener("click", () => run(query, true));
-  $("back").addEventListener("click", () => { $("page").hidden = true; $("home").hidden = false; $("q1").value = ""; $("q1").focus(); document.title = "Search"; });
-  fetch("/healthz").catch(() => {});
-}
-</script>
 </body>
 </html>

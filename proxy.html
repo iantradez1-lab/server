@@ -3,140 +3,88 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Server Proxy</title>
+<title>Search</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#121418);--panel:light-dark(#fff,#1c1f26);--ink:light-dark(#15171c,#e8eaee);--muted:light-dark(#5b6170,#9aa1ad);--line:light-dark(#dfe2e8,#2c313b);--accent:#3b5bfd;--ok:#1f9d55;--bad:#d64545}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161718);--ink:light-dark(#1c1c1c,#ececec);--muted:light-dark(#5f6368,#a0a4a8);--line:light-dark(#dadce0,#3a3c3f);--link:light-dark(#1a0dab,#8ab4f8);--url:light-dark(#18794e,#7fd1a3);--duck:#de5833}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-main{max-width:760px;margin:0 auto;padding:28px 16px 60px}
-h1{font-size:30px;margin:0 0 4px}
-p.sub{color:var(--muted);margin:0 0 22px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
-input,textarea{flex:1 1 220px}
-textarea{width:100%;min-height:80px;font-family:ui-monospace,Menlo,monospace;font-size:14px}
-button{font:inherit;min-height:44px;padding:0 16px;border:0;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
-button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.dot{width:12px;height:12px;border-radius:50%;background:var(--muted);flex:none}
-.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
-.dot.wait{background:#e0a100;animation:p 1s infinite}@keyframes p{50%{opacity:.3}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
-label{font-size:14px;color:var(--muted);display:block;margin:12px 0 6px}
-pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;max-height:340px;font-size:13px;margin:12px 0 0;white-space:pre-wrap;word-break:break-word}
-.meta{font-size:14px;color:var(--muted);margin-top:8px}
-ul{list-style:none;padding:0;margin:12px 0 0}li{padding:8px 0;border-top:1px solid var(--line)}li small{color:var(--muted)}
+main{max-width:720px;margin:0 auto;padding:0 16px 60px}
+.home{min-height:70vh;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px}
+.logo{font-size:40px;font-weight:700;letter-spacing:-.5px}.logo span{color:var(--duck)}
+.top{position:sticky;top:0;background:var(--bg);padding:14px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}
+.top .logo{font-size:22px;cursor:pointer;flex:none}
+form{display:flex;width:100%;max-width:620px;border:1px solid var(--line);border-radius:28px;overflow:hidden;background:var(--bg)}
+form:focus-within{border-color:var(--duck);box-shadow:0 0 0 3px color-mix(in srgb,var(--duck) 25%,transparent)}
+input{flex:1;font:inherit;font-size:17px;color:var(--ink);background:transparent;border:0;padding:12px 18px;outline:0}
+button{font:inherit;border:0;background:var(--duck);color:#fff;padding:0 20px;min-height:46px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+.r{padding:14px 0}
+.r .u{font-size:13px;color:var(--url);overflow-wrap:anywhere}
+.r a{font-size:19px;color:var(--link);text-decoration:none;line-height:1.3}
+.r a:hover{text-decoration:underline}
+.r p{margin:4px 0 0;color:var(--muted);font-size:15px}
+.note{color:var(--muted);padding:24px 0}
+.more{display:block;margin:20px auto 0;border-radius:24px;background:transparent;color:var(--ink);border:1px solid var(--line)}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-  <h1>Server Proxy</h1>
-  <p class="sub">Sends requests to your Render server and shows what comes back.</p>
+  <div class="home" id="home">
+    <div class="logo">Duck<span>Search</span></div>
+    <form id="f1"><input id="q1" placeholder="Search DuckDuckGo" autocomplete="off" autofocus aria-label="Search"><button>Search</button></form>
+  </div>
 
-  <section class="card">
-    <label for="base" style="margin-top:0">Server URL</label>
-    <div class="row">
-      <input id="base" value="https://web-server-usj9.onrender.com">
-      <button id="ping">Connect</button>
+  <div id="page" hidden>
+    <div class="top">
+      <div class="logo" id="back">D<span>S</span></div>
+      <form id="f2"><input id="q2" autocomplete="off" aria-label="Search"><button>Search</button></form>
     </div>
-    <div class="row" style="margin-top:12px"><span id="dot" class="dot"></span><span id="state">Not connected yet</span></div>
-    <div class="meta">Free Render servers sleep after 15 minutes with no traffic. The first request can take up to a minute while it wakes up.</div>
-  </section>
-
-  <section class="card">
-    <h2 style="margin:0;font-size:20px">Messages</h2>
-    <div class="row" style="margin-top:12px">
-      <input id="msg" placeholder="Write a message" maxlength="500">
-      <button id="send">Send</button>
-      <button id="load" class="ghost">Refresh</button>
-    </div>
-    <ul id="list"><li><small>No messages loaded.</small></li></ul>
-  </section>
-
-  <section class="card">
-    <h2 style="margin:0;font-size:20px">Custom request</h2>
-    <div class="row" style="margin-top:12px">
-      <select id="method"><option>GET</option><option>POST</option></select>
-      <input id="path" value="/api/echo?text=hello">
-      <button id="go">Send request</button>
-    </div>
-    <label for="body">JSON body (for POST)</label>
-    <textarea id="body">{"text":"hello from the proxy"}</textarea>
-    <div class="meta" id="info"></div>
-    <pre id="out">Response will show here.</pre>
-  </section>
+    <div id="results"></div>
+    <button class="more" id="more" hidden>More results</button>
+  </div>
 </main>
 <script>
 {
   const $ = id => document.getElementById(id);
-  if (location.protocol.startsWith("http")) $("base").value = location.origin;
-  else { try { const saved = localStorage.getItem("proxyBase"); if (saved) $("base").value = saved; } catch (e) {} }
-  const base = () => $("base").value.trim().replace(/\/+$/, "");
+  let query = "", offset = 0;
 
-  async function call(method, path, body) {
-    const t = performance.now();
-    const opts = { method, headers: {} };
-    if (method === "POST") { opts.headers["Content-Type"] = "application/json"; opts.body = body; }
-    const res = await fetch(base() + path, opts);
-    const text = await res.text();
-    let data; try { data = JSON.parse(text); } catch (e) { data = text; }
-    return { status: res.status, ms: Math.round(performance.now() - t), data };
+  function item(r) {
+    const d = document.createElement("div"); d.className = "r";
+    const u = document.createElement("div"); u.className = "u";
+    try { const x = new URL(r.url); u.textContent = x.hostname + x.pathname.replace(/\/$/, ""); } catch (e) { u.textContent = r.url; }
+    const a = document.createElement("a"); a.href = r.url; a.textContent = r.title; a.target = "_blank"; a.rel = "noopener noreferrer";
+    const p = document.createElement("p"); p.textContent = r.snippet;
+    d.append(u, a, p); return d;
   }
 
-  function setState(cls, text) { $("dot").className = "dot " + cls; $("state").textContent = text; }
+  function note(text) { const n = document.createElement("div"); n.className = "note"; n.textContent = text; return n; }
 
-  async function ping() {
-    try { localStorage.setItem("proxyBase", base()); } catch (e) {}
-    setState("wait", "Connecting… (waking the server can take up to a minute)");
+  async function run(q, more) {
+    q = q.trim(); if (!q) return;
+    if (!more) { query = q; offset = 0; $("results").innerHTML = ""; }
+    $("home").hidden = true; $("page").hidden = false; $("q2").value = query;
+    document.title = query + " - Search";
+    $("more").hidden = true;
+    const wait = note(offset ? "Loading more…" : "Searching… (the first search after a while can take up to a minute while the server wakes up)");
+    $("results").append(wait);
     try {
-      const r = await call("GET", "/api/status");
-      if (r.status === 200 && r.data.ok) setState("ok", "Connected · up " + r.data.uptimeSeconds + "s · " + r.ms + " ms");
-      else setState("bad", "Server answered with status " + r.status);
-    } catch (e) { setState("bad", "Couldn't reach the server. Check the URL, then try again."); }
+      const r = await fetch("/api/search?q=" + encodeURIComponent(query) + "&offset=" + offset);
+      const data = await r.json();
+      wait.remove();
+      if (!r.ok) { $("results").append(note(data.error || "Search failed.")); return; }
+      if (!data.results.length) { $("results").append(note(offset ? "No more results." : "No results found.")); return; }
+      data.results.forEach(x => $("results").append(item(x)));
+      offset += data.results.length;
+      $("more").hidden = false;
+    } catch (e) { wait.remove(); $("results").append(note("Couldn't reach the server. Try again.")); }
   }
 
-  function render(items) {
-    const list = $("list"); list.innerHTML = "";
-    if (!items.length) { list.innerHTML = "<li><small>No messages yet.</small></li>"; return; }
-    for (const m of items.slice().reverse()) {
-      const li = document.createElement("li");
-      const s = document.createElement("small");
-      s.textContent = new Date(m.time).toLocaleString() + " · ";
-      li.append(s, document.createTextNode(m.text));
-      list.append(li);
-    }
-  }
-
-  async function load() {
-    try { const r = await call("GET", "/api/messages"); if (Array.isArray(r.data)) render(r.data); }
-    catch (e) { $("list").innerHTML = "<li><small>Couldn't load messages.</small></li>"; }
-  }
-
-  async function send() {
-    const text = $("msg").value.trim(); if (!text) return;
-    $("send").disabled = true;
-    try { await call("POST", "/api/messages", JSON.stringify({ text })); $("msg").value = ""; await load(); }
-    catch (e) { setState("bad", "Send failed. Is the server awake?"); }
-    $("send").disabled = false;
-  }
-
-  async function custom() {
-    $("out").textContent = "Waiting…"; $("info").textContent = "";
-    let p = $("path").value.trim(); if (!p.startsWith("/")) p = "/" + p;
-    try {
-      const r = await call($("method").value, p, $("body").value);
-      $("info").textContent = "Status " + r.status + " · " + r.ms + " ms";
-      $("out").textContent = typeof r.data === "string" ? r.data : JSON.stringify(r.data, null, 2);
-    } catch (e) { $("out").textContent = "Request failed: " + e.message; }
-  }
-
-  $("ping").addEventListener("click", ping);
-  $("send").addEventListener("click", send);
-  $("msg").addEventListener("keydown", e => { if (e.key === "Enter") send(); });
-  $("load").addEventListener("click", load);
-  $("go").addEventListener("click", custom);
-  ping().then(load);
+  $("f1").addEventListener("submit", e => { e.preventDefault(); run($("q1").value); });
+  $("f2").addEventListener("submit", e => { e.preventDefault(); run($("q2").value); });
+  $("more").addEventListener("click", () => run(query, true));
+  $("back").addEventListener("click", () => { $("page").hidden = true; $("home").hidden = false; $("q1").value = ""; $("q1").focus(); document.title = "Search"; });
+  fetch("/healthz").catch(() => {});
 }
 </script>
 </body>
